@@ -6,7 +6,7 @@
     <application
         android:allowBackup='false'
         android:icon='@mipmap/ic_launcher'
-        android:label='KeyChat'
+        android:label='Multi AI'
         android:supportsRtl='true'
         android:theme='@style/Theme.KeyChat'>
 
