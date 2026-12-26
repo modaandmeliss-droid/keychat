@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 
 interface LlmClient {
-    fun stream(config: ProviderConfig, system: String, history: List<Message>): Flow<String>
+    fun stream(config: ProviderConfig, system: String, history: List<Message>, tools: Boolean): Flow<String>
     suspend fun models(config: ProviderConfig): List<String>
 }
 

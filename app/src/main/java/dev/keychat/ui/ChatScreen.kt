@@ -2,6 +2,15 @@
 
 package dev.keychat.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.platform.LocalContext
+import dev.keychat.data.ProviderType
+import dev.keychat.data.readAttachment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.keychat.data.Attachment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +79,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ChatScreen(
     state: ChatUiState,
-    onSend: (String) -> Boolean,
+    onSend: (String, List<Attachment>, Boolean) -> Boolean,
     onStop: () -> Unit,
     onNewChat: () -> Unit,
     onOpenChat: (String) -> Unit,
@@ -167,7 +176,7 @@ fun ChatScreen(
                     }
                 }
                 state.error?.let { ErrorBanner(it, onDismissError) }
-                InputBar(state.streaming, onSend, onStop)
+                InputBar(state.streaming, state.activeType == ProviderType.GEMINI, onSend, onStop)
             }
         }
     }
@@ -219,7 +228,7 @@ private fun MessageItem(message: Message, pending: Boolean) {
             ) {
                 SelectionContainer {
                     Text(
-                        message.text,
+                        (message.files.map { "📎 ${it.name}" } + message.text).filter { it.isNotEmpty() }.joinToString("\n"),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
@@ -255,12 +264,39 @@ private fun ErrorBanner(text: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun InputBar(streaming: Boolean, onSend: (String) -> Boolean, onStop: () -> Unit) {
+private fun InputBar(streaming: Boolean, hasTools: Boolean, onSend: (String, List<Attachment>, Boolean) -> Boolean, onStop: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
+    var files by remember { mutableStateOf(emptyList<Attachment>()) }
+    var tools by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        scope.launch {
+            error = null
+            for (uri in uris) {
+                withContext(Dispatchers.IO) { runCatching { readAttachment(context, uri) } }
+                    .onSuccess { files = files + it }
+                    .onFailure { error = it.message }
+            }
+        }
+    }
+    Column(Modifier.padding(horizontal = 12.dp)) {
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        for (file in files) TextButton(onClick = { files = files - file }) { Text("📎 ${file.name}  ✕") }
+        if (hasTools) FilterChip(
+            selected = tools,
+            onClick = { tools = !tools },
+            label = { Text("Пошук Google і запуск коду") },
+        )
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
+        IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+            Icon(Icons.Default.Add, contentDescription = "Додати файл")
+        }
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
@@ -275,7 +311,8 @@ private fun InputBar(streaming: Boolean, onSend: (String) -> Boolean, onStop: ()
                 Box(Modifier.size(14.dp).background(LocalContentColor.current, RoundedCornerShape(3.dp)))
             }
         } else {
-            FilledIconButton(onClick = { if (onSend(text)) text = "" }, enabled = text.isNotBlank()) {
+            FilledIconButton(onClick = { if (onSend(text, files, tools && hasTools)) { text = ""; files = emptyList() } },
+                enabled = text.isNotBlank() || files.isNotEmpty()) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Надіслати")
             }
         }

@@ -6,7 +6,11 @@ import kotlinx.serialization.Serializable
 enum class Role { USER, MODEL }
 
 @Serializable
-data class Message(val role: Role, val text: String)
+data class Message(val role: Role, val text: String, val files: List<Attachment> = emptyList()) {
+    /** Текст разом із вмістом текстових файлів, як його бачить модель. */
+    val prompt: String get() = files.filter { it.isText }
+        .joinToString("") { "Файл ${it.name}:\n${it.data}\n\n" } + text
+}
 
 @Serializable
 data class Chat(

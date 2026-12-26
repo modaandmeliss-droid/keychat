@@ -1,5 +1,6 @@
 package dev.keychat.net
 
+import kotlinx.serialization.json.putJsonObject
 import dev.keychat.data.Message
 import dev.keychat.data.ProviderConfig
 import dev.keychat.data.Role
@@ -19,7 +20,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class OpenAiClient(private val http: OkHttpClient, private val json: Json) : LlmClient {
 
-    override fun stream(config: ProviderConfig, system: String, history: List<Message>): Flow<String> {
+    override fun stream(config: ProviderConfig, system: String, history: List<Message>, tools: Boolean): Flow<String> {
         val body = buildJsonObject {
             put("model", config.model)
             put("stream", true)
@@ -33,7 +34,21 @@ class OpenAiClient(private val http: OkHttpClient, private val json: Json) : Llm
                 for (message in history) {
                     addJsonObject {
                         put("role", if (message.role == Role.USER) "user" else "assistant")
-                        put("content", message.text)
+                        val binary = message.files.filterNot { it.isText }
+                        if (binary.isEmpty()) put("content", message.prompt)
+                        else putJsonArray("content") {
+                            addJsonObject { put("type", "text"); put("text", message.prompt) }
+                            for (file in binary) addJsonObject {
+                                val url = "data:${file.mime};base64,${file.data}"
+                                if (file.mime.startsWith("image/")) {
+                                    put("type", "image_url")
+                                    putJsonObject("image_url") { put("url", url) }
+                                } else {
+                                    put("type", "file")
+                                    putJsonObject("file") { put("filename", file.name); put("file_data", url) }
+                                }
+                            }
+                        }
                     }
                 }
             }
