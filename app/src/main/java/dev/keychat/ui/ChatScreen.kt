@@ -2,6 +2,7 @@
 
 package dev.keychat.ui
 
+import dev.keychat.data.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.FilterChip
@@ -99,11 +100,11 @@ fun ChatScreen(
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Чати", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(tr("Чати"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     IconButton(onClick = {
                         onNewChat()
                         scope.launch { drawer.close() }
-                    }) { Icon(Icons.Default.Add, contentDescription = "Новий чат") }
+                    }) { Icon(Icons.Default.Add, contentDescription = tr("Новий чат")) }
                 }
                 LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(state.chats, key = { it.id }) { chat ->
@@ -116,7 +117,7 @@ fun ChatScreen(
                             },
                             badge = {
                                 IconButton(onClick = { pendingDelete = chat }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Видалити")
+                                    Icon(Icons.Default.Delete, contentDescription = tr("Видалити"))
                                 }
                             },
                         )
@@ -131,7 +132,7 @@ fun ChatScreen(
                     title = {
                         Column {
                             Text(
-                                state.active?.title ?: "Новий чат",
+                                state.active?.title ?: tr("Новий чат"),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -146,12 +147,12 @@ fun ChatScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawer.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Чати")
+                            Icon(Icons.Default.Menu, contentDescription = tr("Чати"))
                         }
                     },
                     actions = {
                         IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = "Налаштування")
+                            Icon(Icons.Default.Settings, contentDescription = tr("Налаштування"))
                         }
                     },
                 )
@@ -164,7 +165,7 @@ fun ChatScreen(
                 if (messages.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
-                            if (state.config.keyMissing) "Додайте API-ключ у налаштуваннях" else "Напишіть повідомлення",
+                            if (state.config.keyMissing) tr("Додайте API-ключ у налаштуваннях") else tr("Напишіть повідомлення"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(32.dp),
@@ -184,15 +185,15 @@ fun ChatScreen(
     pendingDelete?.let { chat ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Видалити чат?") },
+            title = { Text(tr("Видалити чат?")) },
             text = { Text(chat.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             confirmButton = {
                 TextButton(onClick = {
                     onDeleteChat(chat.id)
                     pendingDelete = null
-                }) { Text("Видалити") }
+                }) { Text(tr("Видалити")) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Скасувати") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr("Скасувати")) } },
         )
     }
 }
@@ -258,7 +259,7 @@ private fun ErrorBanner(text: String, onDismiss: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
-            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Закрити") }
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = tr("Закрити")) }
         }
     }
 }
@@ -287,7 +288,7 @@ private fun InputBar(streaming: Boolean, hasTools: Boolean, onSend: (String, Lis
         if (hasTools) FilterChip(
             selected = tools,
             onClick = { tools = !tools },
-            label = { Text("Пошук Google і запуск коду") },
+            label = { Text(tr("Пошук, посилання та запуск коду")) },
         )
     }
     Row(
@@ -295,13 +296,13 @@ private fun InputBar(streaming: Boolean, hasTools: Boolean, onSend: (String, Lis
         verticalAlignment = Alignment.Bottom,
     ) {
         IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-            Icon(Icons.Default.Add, contentDescription = "Додати файл")
+            Icon(Icons.Default.Add, contentDescription = tr("Додати файл"))
         }
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.weight(1f),
-            placeholder = { Text("Повідомлення") },
+            placeholder = { Text(tr("Повідомлення")) },
             maxLines = 6,
             shape = RoundedCornerShape(24.dp),
         )
@@ -313,7 +314,7 @@ private fun InputBar(streaming: Boolean, hasTools: Boolean, onSend: (String, Lis
         } else {
             FilledIconButton(onClick = { if (onSend(text, files, tools && hasTools)) { text = ""; files = emptyList() } },
                 enabled = text.isNotBlank() || files.isNotEmpty()) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Надіслати")
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("Надіслати"))
             }
         }
     }

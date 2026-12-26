@@ -1,5 +1,22 @@
 package dev.keychat.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import dev.keychat.R
+import dev.keychat.data.tr
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +61,7 @@ fun CodeBlock(code: String, language: String) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var preview by remember { mutableStateOf(false) }
+    var full by remember { mutableStateOf(false) }
     val lang = language.lowercase()
     val start = code.trimStart()
     val canPreview = lang == "html" || lang == "svg" ||
@@ -56,7 +74,7 @@ fun CodeBlock(code: String, language: String) {
             val result = runCatching {
                 context.contentResolver.openOutputStream(uri)!!.use { it.write(code.toByteArray()) }
             }
-            Toast.makeText(context, if (result.isSuccess) "Збережено" else "Не вдалося зберегти", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (result.isSuccess) tr("Збережено") else tr("Не вдалося зберегти"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -66,11 +84,60 @@ fun CodeBlock(code: String, language: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End) {
-                if (canPreview) TextButton(onClick = { preview = true }) { Text("Перегляд") }
-                TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { Text("Копіювати") }
-                TextButton(onClick = { save.launch("code." + (extensions[lang] ?: "txt")) }) { Text("Зберегти") }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (canPreview) {
+                    FilterChip(selected = !preview, onClick = { preview = false }, label = { Text(tr("Код")) })
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = preview, onClick = { preview = true }, label = { Text(tr("Перегляд")) })
+                }
+                Spacer(Modifier.weight(1f))
+                ActionIcon(R.drawable.ic_copy, tr("Копіювати")) { clipboard.setText(AnnotatedString(code)) }
+                ActionIcon(R.drawable.ic_download, tr("Зберегти")) { save.launch("code." + (extensions[lang] ?: "txt")) }
+                ActionIcon(R.drawable.ic_expand, tr("Розгорнути")) { full = true }
             }
+            CodeBody(code, preview && canPreview, Modifier.fillMaxWidth(), Modifier.height(360.dp))
+        }
+    }
+
+    if (full) {
+        Dialog(
+            onDismissRequest = { full = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.safeDrawingPadding()) {
+                    TextButton(onClick = { full = false }) { Text(tr("Закрити")) }
+                    CodeBody(code, preview && canPreview, Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Modifier.fillMaxSize())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionIcon(icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun CodeBody(code: String, preview: Boolean, textModifier: Modifier, webModifier: Modifier) {
+    if (preview) {
+        key(code) {
+            AndroidView(
+                modifier = webModifier.fillMaxWidth(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        loadDataWithBaseURL(null, code, "text/html", "utf-8", null)
+                    }
+                },
+                onRelease = { it.destroy() },
+            )
+        }
+    } else {
+        Box(textModifier) {
             Text(
                 text = code,
                 fontFamily = FontFamily.Monospace,
@@ -80,29 +147,28 @@ fun CodeBlock(code: String, language: String) {
             )
         }
     }
+}
 
-    if (preview) {
-        Dialog(
-            onDismissRequest = { preview = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.safeDrawingPadding()) {
-                    TextButton(onClick = { preview = false }) { Text("Закрити") }
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                loadDataWithBaseURL(null, code, "text/html", "utf-8", null)
-                            }
-                        },
-                        onRelease = { it.destroy() },
-                    )
+/** ZIP з блоків коду, для яких модель вказала ім'я файлу. */
+@Composable
+fun ZipButton(files: Map<String, String>) {
+    val context = LocalContext.current
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                ZipOutputStream(context.contentResolver.openOutputStream(uri)!!).use { zip ->
+                    for ((name, text) in files) {
+                        zip.putNextEntry(ZipEntry(name))
+                        zip.write(text.toByteArray())
+                        zip.closeEntry()
+                    }
                 }
             }
+            Toast.makeText(context, if (result.isSuccess) tr("Збережено") else tr("Не вдалося зберегти"), Toast.LENGTH_SHORT).show()
         }
+    }
+    FilledTonalButton(onClick = { save.launch("files.zip") }) {
+        Icon(painterResource(R.drawable.ic_download), contentDescription = tr("Зберегти"))
+        Text("  ZIP · ${files.size}")
     }
 }

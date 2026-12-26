@@ -1,5 +1,6 @@
 package dev.keychat.ui
 
+import dev.keychat.data.tr
 import dev.keychat.data.Attachment
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,7 @@ fun App(vm: ChatViewModel = viewModel()) {
                         selected = tab == index,
                         onClick = { tab = index },
                         icon = { Icon(painterResource(icon), contentDescription = null) },
-                        label = { Text(label) },
+                        label = { Text(tr(label)) },
                     )
                 }
             }

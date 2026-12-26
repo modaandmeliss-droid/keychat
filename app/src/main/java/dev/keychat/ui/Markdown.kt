@@ -18,7 +18,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
 private sealed interface Block {
-    data class Code(val text: String, val language: String) : Block
+    data class Code(val text: String, val language: String, val file: String? = null) : Block
     data class Heading(val text: String, val level: Int) : Block
     data class Bullet(val text: String) : Block
     data class Paragraph(val text: String) : Block
@@ -30,6 +30,7 @@ private fun parseBlocks(source: String): List<Block> {
     val paragraph = StringBuilder()
     var inCode = false
     var language = ""
+    var file: String? = null
 
     fun flushParagraph() {
         if (paragraph.isNotEmpty()) {
@@ -43,11 +44,15 @@ private fun parseBlocks(source: String): List<Block> {
         when {
             trimmed.startsWith("```") -> {
                 if (inCode) {
-                    blocks += Block.Code(code.toString().trimEnd(), language)
+                    blocks += Block.Code(code.toString().trimEnd(), language, file)
                     code.clear()
                 } else {
                     flushParagraph()
-                    language = trimmed.removePrefix("```").trim()
+                    val info = trimmed.removePrefix("```").trim()
+                    language = info.substringBefore(' ')
+                    file = info.substringAfter(' ', "").removePrefix("path=")
+                        .split('/', '\\').filter { it.isNotBlank() && it != "." && it != ".." }
+                        .joinToString("/").ifEmpty { null }
                 }
                 inCode = !inCode
             }
@@ -65,7 +70,7 @@ private fun parseBlocks(source: String): List<Block> {
             else -> paragraph.appendLine(line)
         }
     }
-    if (inCode) blocks += Block.Code(code.toString().trimEnd(), language) else flushParagraph()
+    if (inCode) blocks += Block.Code(code.toString().trimEnd(), language, file) else flushParagraph()
     return blocks
 }
 
@@ -100,9 +105,14 @@ fun Markdown(source: String, modifier: Modifier = Modifier) {
     val codeBackground = MaterialTheme.colorScheme.surfaceContainerHighest
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val files = blocks.filterIsInstance<Block.Code>()
+            .mapNotNull { code -> code.file?.let { it to code.text } }.toMap()
         for (block in blocks) {
             when (block) {
-                is Block.Code -> CodeBlock(block.text, block.language)
+                is Block.Code -> {
+                    block.file?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                    CodeBlock(block.text, block.language)
+                }
                 is Block.Heading -> {
                     val style = when (block.level) {
                         1 -> MaterialTheme.typography.titleLarge
@@ -119,5 +129,6 @@ fun Markdown(source: String, modifier: Modifier = Modifier) {
                     Text(inline(block.text, codeBackground), style = MaterialTheme.typography.bodyLarge)
             }
         }
+        if (files.isNotEmpty()) ZipButton(files)
     }
 }

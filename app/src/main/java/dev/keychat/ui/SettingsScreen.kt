@@ -2,6 +2,7 @@
 
 package dev.keychat.ui
 
+import dev.keychat.data.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,10 +77,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Налаштування") },
+                title = { Text(tr("Налаштування")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Назад"))
                     }
                 },
             )
@@ -113,7 +114,7 @@ fun SettingsScreen(
                     value = config.baseUrl,
                     onValueChange = { value -> edit { it.copy(baseUrl = value) } },
                     label = { Text("Base URL") },
-                    supportingText = { Text("OpenAI, OpenRouter, DeepSeek, Groq, Mistral та інші") },
+                    supportingText = { Text(tr("OpenAI, OpenRouter, DeepSeek, Groq, Mistral та інші")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
@@ -123,15 +124,15 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = config.apiKey,
                 onValueChange = { value -> edit { it.copy(apiKey = value) } },
-                label = { Text("API-ключ") },
+                label = { Text(tr("API-ключ")) },
                 supportingText = {
-                    if (type == ProviderType.GEMINI) Text("Ключ із Google AI Studio")
+                    if (type == ProviderType.GEMINI) Text(tr("Ключ із Google AI Studio"))
                 },
                 singleLine = true,
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 trailingIcon = {
-                    TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Сховати" else "Показати") }
+                    TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) tr("Сховати") else tr("Показати")) }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -140,7 +141,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = config.model,
                     onValueChange = { value -> edit { it.copy(model = value) } },
-                    label = { Text("Модель") },
+                    label = { Text(tr("Модель")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     modifier = Modifier.weight(1f),
@@ -153,24 +154,37 @@ fun SettingsScreen(
                             modelError = null
                             loadModels(config)
                                 .onSuccess { list ->
-                                    if (list.isEmpty()) modelError = "Провайдер повернув порожній список" else models = list
+                                    if (list.isEmpty()) modelError = tr("Провайдер повернув порожній список") else models = list
                                 }
-                                .onFailure { modelError = it.message ?: "Не вдалося завантажити список" }
+                                .onFailure { modelError = it.message ?: tr("Не вдалося завантажити список") }
                             loading = false
                         }
                     },
                 ) {
-                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Список")
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(tr("Список"))
                 }
             }
             modelError?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
+            val langContext = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.foundation.layout.Row(
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                for ((code, name) in dev.keychat.data.Lang.all) {
+                    androidx.compose.material3.FilterChip(
+                        selected = dev.keychat.data.Lang.code == code,
+                        onClick = { dev.keychat.data.Lang.set(langContext, code) },
+                        label = { Text(name) },
+                    )
+                }
+            }
+
             OutlinedTextField(
                 value = system,
                 onValueChange = { system = it },
-                label = { Text("Системний промпт") },
+                label = { Text(tr("Системний промпт")) },
                 minLines = 2,
                 maxLines = 6,
                 modifier = Modifier.fillMaxWidth(),
@@ -182,7 +196,7 @@ fun SettingsScreen(
                     onBack()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Зберегти") }
+            ) { Text(tr("Зберегти")) }
         }
     }
 
@@ -205,13 +219,13 @@ private fun ModelPicker(models: List<String>, onPick: (String) -> Unit, onDismis
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Модель") },
+        title = { Text(tr("Модель")) },
         text = {
             Column {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Пошук") },
+                    placeholder = { Text(tr("Пошук")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -226,6 +240,6 @@ private fun ModelPicker(models: List<String>, onPick: (String) -> Unit, onDismis
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрити") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Закрити")) } },
     )
 }

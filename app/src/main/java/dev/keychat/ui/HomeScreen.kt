@@ -1,5 +1,6 @@
 package dev.keychat.ui
 
+import dev.keychat.data.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ fun HomeScreen(onPick: (ProviderType) -> Unit, onSettings: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onSettings) {
-                    Icon(Icons.Default.Settings, contentDescription = "Налаштування", tint = Color.White)
+                    Icon(Icons.Default.Settings, contentDescription = tr("Налаштування"), tint = Color.White)
                 }
             }
             Surface(
@@ -78,20 +79,20 @@ fun HomeScreen(onPick: (ProviderType) -> Unit, onSettings: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Один додаток — всі ШІ моделі", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    Text("Обирай, спілкуйся, досліджуй", color = Color.LightGray)
+                    Text(tr("Один додаток — всі ШІ моделі"), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text(tr("Обирай, спілкуйся, досліджуй"), color = Color.LightGray)
                 }
             }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Пошук моделей...") },
+                placeholder = { Text(tr("Пошук моделей...")) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text("Популярні моделі", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text(tr("Популярні моделі"), style = MaterialTheme.typography.titleLarge, color = Color.White)
             ModelCards(query, onPick)
         }
     }
@@ -103,7 +104,7 @@ fun ModelsScreen(onPick: (ProviderType) -> Unit) {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Моделі", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        Text(tr("Моделі"), style = MaterialTheme.typography.headlineMedium, color = Color.White)
         ModelCards("", onPick)
     }
 }

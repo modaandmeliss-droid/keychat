@@ -1,5 +1,6 @@
 package dev.keychat.ui
 
+import dev.keychat.data.tr
 import dev.keychat.data.Attachment
 import android.app.Application
 import android.os.SystemClock
@@ -55,6 +56,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
     private var generation: Job? = null
+    private var lastError: String? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -72,7 +74,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if ((prompt.isEmpty() && files.isEmpty()) || current.streaming) return false
         val config = current.config
         if (config.keyMissing) {
-            _state.update { it.copy(error = "Додайте API-ключ у налаштуваннях") }
+            _state.update { it.copy(error = tr("Додайте API-ключ у налаштуваннях")) }
             return false
         }
 
@@ -139,7 +141,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 settings.activeType = type
                 settings.systemPrompt = prompt
             }.onFailure { e ->
-                _state.update { it.copy(error = "Не вдалося зберегти налаштування: ${e.message}") }
+                _state.update { it.copy(error = (tr("Не вдалося зберегти налаштування") + ": ${e.message}")) }
             }
         }
     }
@@ -153,7 +155,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val reply = StringBuilder()
         var lastPush = 0L
         try {
-            llmClient(config.type, http, json).stream(config, system, history, tools).collect { chunk ->
+            llmClient(config.type, http, json).stream(config, listOf(system, FILES_HINT, appInfo(config, tools)).joinToString("\n\n").trim(), history, tools).collect { chunk ->
                 reply.append(chunk)
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastPush >= PUSH_INTERVAL_MS) {
@@ -164,10 +166,36 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            lastError = e.message ?: e.javaClass.simpleName
             _state.update { it.copy(error = e.message ?: e.javaClass.simpleName) }
         } finally {
-            withContext(NonCancellable) { finish(chatId, reply.toString()) }
+            withContext(NonCancellable) {
+                remember(reply.toString())
+                finish(chatId, reply.toString())
+            }
         }
+    }
+
+    private fun appInfo(config: ProviderConfig, tools: Boolean): String {
+        val gemini = config.type == ProviderType.GEMINI
+        val online = when {
+            gemini && tools -> "Google Search, URL reading and code execution are ON."
+            gemini -> "Web search, URL reading and code execution are OFF; the user can turn them on with the chip above the message field."
+            else -> "Web search, URL reading and code execution are not available with this provider."
+        }
+        return "You run inside the Multi AI Android app. The user can attach text, ZIP, image and PDF files. $online " +
+            "The app cannot generate images, video or audio yet. " +
+            "To remember a durable fact across chats, only when the user asks, output a fenced block that starts with ```memory. " +
+            "Diagnostics: provider ${config.type.name}, model ${config.model}, last API error: ${lastError?.take(300) ?: "none"}."
+    }
+
+    /** Пам'ять дописується в системний промпт, тож її видно й можна стерти у «Профілі». */
+    private suspend fun remember(reply: String) {
+        val facts = Regex("(?m)^```memory[^\\n]*\\n([\\s\\S]*?)^```").findAll(reply)
+            .map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        if (facts.isEmpty()) return
+        _state.update { it.copy(systemPrompt = (it.systemPrompt + "\n" + facts).trim().takeLast(4000)) }
+        withContext(Dispatchers.IO) { runCatching { settings.systemPrompt = _state.value.systemPrompt } }
     }
 
     private fun setReply(chatId: String, text: String) {
@@ -198,5 +226,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val PUSH_INTERVAL_MS = 50L
+        const val FILES_HINT = "This app can save your files and pack them into a ZIP for the user. " +
+            "When you give files, put each one in its own fenced code block whose first line is " +
+            "```language relative/path.ext. Do not say that you cannot create files or ZIP archives."
     }
 }
