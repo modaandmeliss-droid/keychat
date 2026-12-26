@@ -21,18 +21,27 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class GeminiClient(private val http: OkHttpClient, private val json: Json) : LlmClient {
 
-    override fun stream(config: ProviderConfig, system: String, history: List<Message>): Flow<String> {
+    override fun stream(config: ProviderConfig, system: String, history: List<Message>, tools: Boolean): Flow<String> {
         val body = buildJsonObject {
             if (system.isNotBlank()) {
                 putJsonObject("systemInstruction") {
                     putJsonArray("parts") { addJsonObject { put("text", system) } }
                 }
             }
+            if (tools) putJsonArray("tools") {
+                addJsonObject { putJsonObject("google_search") {} }
+                addJsonObject { putJsonObject("code_execution") {} }
+            }
             putJsonArray("contents") {
                 for (message in history) {
                     addJsonObject {
                         put("role", if (message.role == Role.USER) "user" else "model")
-                        putJsonArray("parts") { addJsonObject { put("text", message.text) } }
+                        putJsonArray("parts") {
+                            for (file in message.files.filterNot { it.isText }) addJsonObject {
+                                putJsonObject("inlineData") { put("mimeType", file.mime); put("data", file.data) }
+                            }
+                            if (message.prompt.isNotEmpty()) addJsonObject { put("text", message.prompt) }
+                        }
                     }
                 }
             }
@@ -49,7 +58,16 @@ class GeminiClient(private val http: OkHttpClient, private val json: Json) : Llm
                 ?.get("content")?.jsonObject
                 ?.get("parts")?.jsonArray
                 ?.filter { it.jsonObject["thought"]?.jsonPrimitive?.booleanOrNull != true }
-                ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+                ?.joinToString("") { element ->
+                    val part = element.jsonObject
+                    val code = part["executableCode"]?.jsonObject?.get("code")?.jsonPrimitive?.contentOrNull
+                    val output = part["codeExecutionResult"]?.jsonObject?.get("output")?.jsonPrimitive?.contentOrNull
+                    when {
+                        code != null -> "\n```python\n$code\n```\n"
+                        output != null -> "\n```\n$output\n```\n"
+                        else -> part["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    }
+                }
         }
     }
 

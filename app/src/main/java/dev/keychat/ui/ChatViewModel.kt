@@ -1,5 +1,6 @@
 package dev.keychat.ui
 
+import dev.keychat.data.Attachment
 import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
@@ -65,10 +66,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun send(text: String): Boolean {
+    fun send(text: String, files: List<Attachment>, tools: Boolean): Boolean {
         val prompt = text.trim()
         val current = _state.value
-        if (prompt.isEmpty() || current.streaming) return false
+        if ((prompt.isEmpty() && files.isEmpty()) || current.streaming) return false
         val config = current.config
         if (config.keyMissing) {
             _state.update { it.copy(error = "Додайте API-ключ у налаштуваннях") }
@@ -78,10 +79,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         val base = current.active ?: Chat(
             id = UUID.randomUUID().toString(),
-            title = prompt.lineSequence().first().take(40),
+            title = prompt.ifEmpty { files.first().name }.lineSequence().first().take(40),
             updatedAt = now,
         )
-        val history = base.messages + Message(Role.USER, prompt)
+        val history = base.messages + Message(Role.USER, prompt, files)
         val chat = base.copy(messages = history + Message(Role.MODEL, ""), updatedAt = now)
 
         _state.update {
@@ -92,7 +93,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 error = null,
             )
         }
-        generation = viewModelScope.launch { generate(chat.id, history, config, current.systemPrompt) }
+        generation = viewModelScope.launch { generate(chat.id, history, config, current.systemPrompt, tools) }
         return true
     }
 
@@ -148,11 +149,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { llmClient(config.type, http, json).models(config.copy(baseUrl = config.baseUrl.trim().ifEmpty { config.type.defaultBaseUrl }, apiKey = config.apiKey.trim())) }
         }
 
-    private suspend fun generate(chatId: String, history: List<Message>, config: ProviderConfig, system: String) {
+    private suspend fun generate(chatId: String, history: List<Message>, config: ProviderConfig, system: String, tools: Boolean) {
         val reply = StringBuilder()
         var lastPush = 0L
         try {
-            llmClient(config.type, http, json).stream(config, system, history).collect { chunk ->
+            llmClient(config.type, http, json).stream(config, system, history, tools).collect { chunk ->
                 reply.append(chunk)
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastPush >= PUSH_INTERVAL_MS) {
