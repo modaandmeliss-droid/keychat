@@ -31,6 +31,7 @@ class GeminiClient(private val http: OkHttpClient, private val json: Json) : Llm
             if (tools) putJsonArray("tools") {
                 addJsonObject { putJsonObject("google_search") {} }
                 addJsonObject { putJsonObject("code_execution") {} }
+                addJsonObject { putJsonObject("url_context") {} }
             }
             putJsonArray("contents") {
                 for (message in history) {
