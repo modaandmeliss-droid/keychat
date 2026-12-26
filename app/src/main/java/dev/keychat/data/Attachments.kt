@@ -52,17 +52,17 @@ fun readAttachment(context: Context, uri: Uri): Attachment {
     val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "file"
     val mime = resolver.getType(uri) ?: "application/octet-stream"
-    val stream = requireNotNull(resolver.openInputStream(uri)) { "Не вдалося відкрити $name" }
+    val stream = requireNotNull(resolver.openInputStream(uri)) { tr("Не вдалося відкрити") + " $name" }
     return stream.use { input ->
         if (name.endsWith(".zip", ignoreCase = true)) {
             Attachment(name, "text/plain", unzip(input), true)
         } else {
-            val bytes = requireNotNull(input.readLimited(MAX_BINARY)) { "$name: понад 8 МБ" }
+            val bytes = requireNotNull(input.readLimited(MAX_BINARY)) { "$name: " + tr("понад 8 МБ") }
             if (mime.startsWith("image/") && mime != "image/svg+xml" || mime == "application/pdf") {
                 Attachment(name, mime, Base64.encodeToString(bytes, Base64.NO_WRAP), false)
             } else {
-                val text = requireNotNull(bytes.asText()) { "$name: цей формат не підтримується" }
-                require(text.length <= MAX_TEXT) { "$name: забагато тексту" }
+                val text = requireNotNull(bytes.asText()) { "$name: " + tr("цей формат не підтримується") }
+                require(text.length <= MAX_TEXT) { "$name: " + tr("забагато тексту") }
                 Attachment(name, "text/plain", text, true)
             }
         }
