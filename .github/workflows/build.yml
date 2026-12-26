@@ -21,11 +21,10 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      # Один і той самий debug-ключ між збірками, щоб APK оновлювався поверх встановленого
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+      # Постійний ключ підпису із секрету
+      - run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.DEBUG_KEYSTORE }}" | base64 -d > ~/.android/debug.keystore
 
       - run: gradle :app:assembleDebug
 
